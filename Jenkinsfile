@@ -1,43 +1,58 @@
 pipeline {
     agent any
 
-    tools {
-        jdk 'JDK 25'
-        maven 'Maven-3.10'
+    environment {
+        DOCKER_IMAGE = "ma11i/raj"
+        IMAGE_TAG = "build-${BUILD_NUMBER}"
     }
 
     stages {
-        stage('SCM Synchronization') {
+        stage('Checkout') {
             steps {
-                echo 'Fetching source code from GitHub'
-                checkout scm
+                git branch: 'main',
+                    url: 'https://github.com/malli-kr/exam2.git'
             }
         }
 
-        stage('Static Verification') {
+        stage('Application Build') {
             steps {
-                echo 'Validating Maven project'
-                bat 'mvn validate'
+                echo 'Building Java application...'
+                sh 'mvn clean package'
             }
         }
 
-        stage('Compilation & Automated Testing') {
+        stage('Docker Image Build') {
             steps {
-                echo 'Compiling and executing JUnit tests'
-                bat 'mvn clean package'
-            }
-            post {
-                always {
-                    junit '**/target/surefire-reports/*.xml'
-                }
+                echo 'Building Docker image...'
+                sh 'docker build -t $DOCKER_IMAGE:$IMAGE_TAG .'
             }
         }
 
-        stage('SonarQube Analysis') {
+        stage('Docker Image Tagging') {
             steps {
-                echo 'Starting SonarQube analysis'
-                withSonarQubeEnv('SonarQube-Local') {
-                    bat 'mvn sonar:sonar'
+                sh '''
+                    docker tag $DOCKER_IMAGE:$IMAGE_TAG \
+                        $DOCKER_IMAGE:latest
+                '''
+            }
+        }
+
+        stage('Push to Docker Hub') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-creds',
+                        usernameVariable: 'DOCKER_USERNAME',
+                        passwordVariable: 'DOCKER_PASSWORD'
+                    )
+                ]) {
+                    sh '''
+                        echo "$DOCKER_PASSWORD" |
+                            docker login -u "$DOCKER_USERNAME" --password-stdin
+                        docker push $DOCKER_IMAGE:$IMAGE_TAG
+                        docker push $DOCKER_IMAGE:latest
+                        docker logout
+                    '''
                 }
             }
         }
@@ -45,10 +60,10 @@ pipeline {
 
     post {
         success {
-            echo 'Build and SonarQube analysis completed!'
+            echo 'Docker image successfully pushed to Docker Hub!'
         }
         failure {
-            echo 'Pipeline failed. Check Console Output.'
+            echo 'Pipeline failed. Check the Jenkins console output.'
         }
     }
 }
