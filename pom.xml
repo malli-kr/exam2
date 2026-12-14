@@ -6,12 +6,12 @@
 
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>com.practise</groupId>
-    <artifactId>practise</artifactId>
+    <groupId>com.exam</groupId>
+    <artifactId>Sonarqube</artifactId>
     <version>1.0-SNAPSHOT</version>
     <packaging>jar</packaging>
 
-    <name>Calculator Project</name>
+    <name>Sonarqube</name>
 
     <properties>
         <maven.compiler.release>25</maven.compiler.release>
