@@ -1,12 +1,18 @@
 pipeline {
     agent any
 
+    tools {
+        jdk 'JDK 25'
+        maven 'Maven-3.10'
+    }
+
     environment {
         DOCKER_IMAGE = "ma11i/raj"
         IMAGE_TAG = "build-${BUILD_NUMBER}"
     }
 
     stages {
+
         stage('Checkout') {
             steps {
                 git branch: 'main',
@@ -14,26 +20,30 @@ pipeline {
             }
         }
 
+        stage('Check Java and Maven') {
+            steps {
+                bat 'java -version'
+                bat 'mvn -version'
+            }
+        }
+
         stage('Application Build') {
             steps {
-                echo 'Building Java application...'
-                sh 'mvn clean package'
+                echo 'Building Simple Calculator application...'
+                bat 'mvn clean package'
             }
         }
 
         stage('Docker Image Build') {
             steps {
                 echo 'Building Docker image...'
-                sh 'docker build -t $DOCKER_IMAGE:$IMAGE_TAG .'
+                bat 'docker build -t %DOCKER_IMAGE%:%IMAGE_TAG% .'
             }
         }
 
         stage('Docker Image Tagging') {
             steps {
-                sh '''
-                    docker tag $DOCKER_IMAGE:$IMAGE_TAG \
-                        $DOCKER_IMAGE:latest
-                '''
+                bat 'docker tag %DOCKER_IMAGE%:%IMAGE_TAG% %DOCKER_IMAGE%:latest'
             }
         }
 
@@ -46,12 +56,11 @@ pipeline {
                         passwordVariable: 'DOCKER_PASSWORD'
                     )
                 ]) {
-                    sh '''
-                        echo "$DOCKER_PASSWORD" |
-                            docker login -u "$DOCKER_USERNAME" --password-stdin
-                        docker push $DOCKER_IMAGE:$IMAGE_TAG
-                        docker push $DOCKER_IMAGE:latest
-                        docker logout
+                    bat '''
+                    docker login -u "%DOCKER_USERNAME%" -p "%DOCKER_PASSWORD%"
+                    docker push %DOCKER_IMAGE%:%IMAGE_TAG%
+                    docker push %DOCKER_IMAGE%:latest
+                    docker logout
                     '''
                 }
             }
@@ -62,8 +71,10 @@ pipeline {
         success {
             echo 'Docker image successfully pushed to Docker Hub!'
         }
+
         failure {
             echo 'Pipeline failed. Check the Jenkins console output.'
         }
     }
 }
+
